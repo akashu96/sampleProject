@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo App</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📝 My Todo List</h1>
+            <p class="subtitle">Stay organized and productive</p>
+        </header>
+
+        <div class="input-section">
+            <input 
+                type="text" 
+                id="todoInput" 
+                placeholder="Add a new task..."
+                class="todo-input"
+            >
+            <button id="addBtn" class="add-btn">Add Task</button>
+        </div>
+
+        <div class="stats">
+            <span>Total: <strong id="totalCount">0</strong></span>
+            <span>Completed: <strong id="completedCount">0</strong></span>
+        </div>
+
+        <ul id="todoList" class="todo-list"></ul>
+
+        <footer>
+            <p>&copy; 2025 Todo App | Built with Flask & Python</p>
+        </footer>
+    </div>
+
+    <script>
+        const todoInput = document.getElementById('todoInput');
+        const addBtn = document.getElementById('addBtn');
+        const todoList = document.getElementById('todoList');
+        const totalCount = document.getElementById('totalCount');
+        const completedCount = document.getElementById('completedCount');
+
+        // Load todos on page load
+        document.addEventListener('DOMContentLoaded', loadTodos);
+
+        // Add todo on button click
+        addBtn.addEventListener('click', addTodo);
+
+        // Add todo on Enter key
+        todoInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addTodo();
+        });
+
+        async function loadTodos() {
+            try {
+                const response = await fetch('/api/todos');
+                const todos = await response.json();
+                todoList.innerHTML = '';
+                
+                todos.forEach(todo => {
+                    const li = createTodoElement(todo);
+                    todoList.appendChild(li);
+                });
+                
+                updateStats(todos);
+            } catch (error) {
+                console.error('Error loading todos:', error);
+            }
+        }
+
+        function createTodoElement(todo) {
+            const li = document.createElement('li');
+            li.className = `todo-item ${todo.completed ? 'completed' : ''}`;
+            li.innerHTML = `
+                <input 
+                    type="checkbox" 
+                    ${todo.completed ? 'checked' : ''} 
+                    class="todo-checkbox"
+                    onchange="toggleTodo(${todo.id})"
+                >
+                <span class="todo-text">${escapeHtml(todo.title)}</span>
+                <button class="delete-btn" onclick="deleteTodo(${todo.id})">Delete</button>
+            `;
+            return li;
+        }
+
+        async function addTodo() {
+            const title = todoInput.value.trim();
+            
+            if (!title) {
+                alert('Please enter a task');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/todos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title })
+                });
+
+                if (response.ok) {
+                    todoInput.value = '';
+                    loadTodos();
+                }
+            } catch (error) {
+                console.error('Error adding todo:', error);
+            }
+        }
+
+        async function toggleTodo(id) {
+            try {
+                const response = await fetch(`/api/todos/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ completed: event.target.checked })
+                });
+
+                if (response.ok) {
+                    loadTodos();
+                }
+            } catch (error) {
+                console.error('Error updating todo:', error);
+            }
+        }
+
+        async function deleteTodo(id) {
+            if (confirm('Are you sure?')) {
+                try {
+                    await fetch(`/api/todos/${id}`, { method: 'DELETE' });
+                    loadTodos();
+                } catch (error) {
+                    console.error('Error deleting todo:', error);
+                }
+            }
+        }
+
+        function updateStats(todos) {
+            totalCount.textContent = todos.length;
+            completedCount.textContent = todos.filter(t => t.completed).length;
+        }
+
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+    </script>
+</body>
+</html>
